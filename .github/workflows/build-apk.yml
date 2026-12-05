@@ -21,14 +21,6 @@ jobs:
           pip install --upgrade pip
           pip install buildozer cython
 
-      # Принудительно устанавливаем build-tools и принимаем лицензии
-      - name: Force install Android build-tools
-        run: |
-          SDK_PATH=~/.buildozer/android/platform/android-sdk
-          mkdir -p $SDK_PATH
-          yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH "build-tools;33.0.2" "platforms;android-33"
-          yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH --licenses
-
       - name: Build APK with Buildozer
         run: |
           yes | buildozer -v android debug
