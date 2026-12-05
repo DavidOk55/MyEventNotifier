@@ -21,15 +21,20 @@ jobs:
           pip install --upgrade pip
           pip install buildozer cython
 
-      # Принудительно устанавливаем build-tools и принимаем лицензии
+      # Устанавливаем build-tools через cmdline-tools (новая структура SDK)
       - name: Install Android build-tools
         run: |
           SDK_PATH=$HOME/.buildozer/android/platform/android-sdk
           mkdir -p $SDK_PATH
-          # Устанавливаем build-tools (попробуйте 33.0.2 или 30.0.3)
-          yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH "build-tools;33.0.2" || true
-          # Принимаем все лицензии
-          yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH --licenses || true
+          # Скачиваем cmdline-tools, если их нет
+          if [ ! -f "$SDK_PATH/cmdline-tools/latest/bin/sdkmanager" ]; then
+            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdline-tools.zip
+            unzip -q /tmp/cmdline-tools.zip -d $SDK_PATH/cmdline-tools
+            mv $SDK_PATH/cmdline-tools/cmdline-tools $SDK_PATH/cmdline-tools/latest
+          fi
+          # Устанавливаем build-tools и принимаем лицензии
+          yes | $SDK_PATH/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK_PATH "build-tools;33.0.2" "platforms;android-33"
+          yes | $SDK_PATH/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK_PATH --licenses
 
       - name: Build APK with Buildozer
         run: |
