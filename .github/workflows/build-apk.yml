@@ -1,9 +1,6 @@
 name: Build Kivy APK
 
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
+on: workflow_dispatch
 
 jobs:
   build:
