@@ -9,11 +9,12 @@ icon.filename = icon.png
 android.permissions = POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM
 android.api = 33
 android.minapi = 21
+android.sdk = 24
 android.ndk = 25b
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 android.add_src = java_src
-android.build_tools_version = 33.0.2
+android.build_tools_version = 30.0.3
 orientation = portrait
 
 [buildozer]
