@@ -106,7 +106,6 @@ class MyEventApp(App):
         root.add_widget(check_btn)
 
         self.refresh_list()
-        # При запуске заново планируем все будильники для существующих событий
         for event in self.events:
             self.schedule_reminder(event, event["remind_minutes"])
         return root
