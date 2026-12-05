@@ -4,7 +4,7 @@ on: workflow_dispatch
 
 jobs:
   build:
-    runs-on: ubuntu-22.04 # Используем стабильный образ вместо ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -27,22 +27,20 @@ jobs:
           pip install --upgrade pip
           pip install buildozer cython
 
-      # Принудительно переключаем систему на Java 17 и задаем JAVA_HOME
-      - name: Handle Java path
-        run: |
-          export JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64
-          sudo update-java-alternatives --set ${JAVA_HOME}
-          export PATH=$JAVA_HOME/bin:$PATH
-          echo "JAVA_HOME=$JAVA_HOME" >> $GITHUB_ENV
-          echo "PATH=$JAVA_HOME/bin:$PATH" >> $GITHUB_ENV
-
-      # Устанавливаем sdk-tools (старая структура, которую ждет Buildozer)
+      # Устанавливаем commandlinetools и помещаем их в папку tools (которую ждет Buildozer)
       - name: Fix Android SDK for Buildozer
         run: |
           SDK_PATH=$HOME/.buildozer/android/platform/android-sdk
           mkdir -p $SDK_PATH
-          wget -q https://dl.google.com/android/repository/sdk-tools-linux-4333796.zip -O /tmp/sdk-tools.zip
-          unzip -q /tmp/sdk-tools.zip -d $SDK_PATH
+          
+          # Скачиваем новые commandlinetools (совместимы с Java 17)
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdline-tools.zip
+          unzip -q /tmp/cmdline-tools.zip -d $SDK_PATH
+          
+          # Перемещаем содержимое в папку tools, чтобы Buildozer нашел sdkmanager
+          mv $SDK_PATH/cmdline-tools/* $SDK_PATH/tools/
+          
+          # Принимаем лицензии и устанавливаем нужные версии
           yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH --licenses
           yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH "build-tools;30.0.3" "platforms;android-33"
 
