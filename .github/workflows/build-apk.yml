@@ -9,6 +9,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # ВАЖНО: Очищаем предустановленные переменные Android, чтобы Buildozer не путался
+      - name: Clean pre-installed Android env
+        run: |
+          echo "ANDROID_HOME=" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=" >> $GITHUB_ENV
+          echo "ANDROID_NDK_ROOT=" >> $GITHUB_ENV
+          echo "ANDROID_NDK=" >> $GITHUB_ENV
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -25,21 +34,19 @@ jobs:
           sudo apt update
           sudo apt install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
           pip install --upgrade pip
-          pip install buildozer cython
+          # ВАЖНО: Жестко фиксируем Cython 0.29.36, так как Cython 3.x ломает сборку
+          pip install buildozer "cython==0.29.36"
 
       - name: Fix Android SDK for Buildozer
         run: |
           SDK_PATH=$HOME/.buildozer/android/platform/android-sdk
           mkdir -p $SDK_PATH
           
-          # Скачиваем новые commandlinetools (совместимы с Java 17)
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdline-tools.zip
           unzip -q /tmp/cmdline-tools.zip -d $SDK_PATH
           
-          # Переименовываем папку cmdline-tools в tools (Buildozer ищет именно там)
           mv $SDK_PATH/cmdline-tools $SDK_PATH/tools
           
-          # Принимаем лицензии и устанавливаем нужные версии
           yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH --licenses
           yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH "build-tools;30.0.3" "platforms;android-33"
 
