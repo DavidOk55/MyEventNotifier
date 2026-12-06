@@ -27,7 +27,6 @@ def load_events():
         now = datetime.now()
         for e in data:
             event_time = datetime.fromisoformat(e["time"])
-            # Удаляем прошедшие события
             if event_time <= now:
                 continue
             rm = e.get("remind_minutes", 30)
@@ -57,20 +56,19 @@ def save_events(events):
 
 class MyEventApp(App):
     def on_start(self):
-        # Запрашиваем разрешение с задержкой, когда UI полностью загружен
         if IS_ANDROID:
             Clock.schedule_once(self.request_permissions, 1.5)
 
     def request_permissions(self, dt):
         try:
             from android.permissions import request_permissions, Permission
-            request_permissions([Permission.POST_NOTIFICATIONS])
-        except Exception as e:
             try:
-                from android.permissions import request_permissions
-                request_permissions(["android.permission.POST_NOTIFICATIONS"])
-            except Exception as ex:
-                print(f"Ошибка при запросе разрешений: {ex}")
+                perm = Permission.POST_NOTIFICATIONS
+            except AttributeError:
+                perm = "android.permission.POST_NOTIFICATIONS"
+            request_permissions([perm])
+        except Exception as e:
+            print(f"Ошибка запроса разрешений: {e}")
 
     def build(self):
         self.events = load_events()
@@ -96,13 +94,9 @@ class MyEventApp(App):
         )
         root.add_widget(self.place_input)
 
-        # Контейнер для полей напоминаний
         self.reminders_box = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(5))
         self.reminders_box.bind(minimum_height=self.reminders_box.setter('height'))
-        
-        # Изначально добавляем одно поле
         self.add_reminder_field()
-
         root.add_widget(self.reminders_box)
 
         plus_btn = Button(text="+ Добавить напоминание", size_hint=(1, None), height=dp(40))
@@ -133,7 +127,6 @@ class MyEventApp(App):
         for event in self.events:
             self.schedule_reminder(event, event["remind_minutes"])
         
-        # Таймер для удаления прошедших событий каждую минуту
         Clock.schedule_interval(self.clean_past_events, 60)
         return root
 
@@ -149,8 +142,7 @@ class MyEventApp(App):
     def get_reminders(self):
         res = []
         for child in self.reminders_box.children:
-            # child — это row (BoxLayout), берем TextInput
-            txt_input = child.children[1] # в Kivy дети идут в обратном порядке
+            txt_input = child.children[1]
             val = txt_input.text.strip()
             if val:
                 try:
@@ -245,14 +237,16 @@ class MyEventApp(App):
             Intent = autoclass('android.content.Intent')
             PendingIntent = autoclass('android.app.PendingIntent')
             AlarmManager = autoclass('android.app.AlarmManager')
-            AlarmReceiver = autoclass('org.test.myeventnotifier.AlarmReceiver')
+            BuildVersion = autoclass('android.os.Build$VERSION')
 
             context = mActivity.getApplicationContext()
             alarm_manager = context.getSystemService(Context.ALARM_SERVICE)
 
             trigger_ms = int(reminder_time.timestamp() * 1000)
 
-            intent = Intent(context, AlarmReceiver)
+            # ИСПРАВЛЕНИЕ 1: Правильное создание Intent через setClassName
+            intent = Intent()
+            intent.setClassName(context.getPackageName(), "org.test.myeventnotifier.AlarmReceiver")
             intent.putExtra("title", "Ближайшее событие")
             intent.putExtra("message", f"{event['title']} в {event['time'].strftime('%H:%M')}, {event['place']}")
 
@@ -262,11 +256,19 @@ class MyEventApp(App):
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             )
 
-            alarm_manager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP, trigger_ms, pending
-            )
+            # ИСПРАВЛЕНИЕ 2: Проверка разрешения на точные будильники (Android 12+)
+            if BuildVersion.SDK_INT >= 31:
+                if alarm_manager.canScheduleExactAlarms():
+                    alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
+                else:
+                    # Если разрешения нет, используем неточный будильник (он сработает с задержкой)
+                    alarm_manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
+            else:
+                alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
+                
         except Exception as e:
-            pass
+            error_text = traceback.format_exc()
+            self.show_message(f"Ошибка будильника: {e}\nПроверьте разрешения в настройках телефона.")
 
     def refresh_list(self):
         self.events_layout.clear_widgets()
