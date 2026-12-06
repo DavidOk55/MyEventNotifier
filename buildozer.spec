@@ -14,7 +14,7 @@ android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 android.add_src = java_src
 android.build_tools_version = 30.0.3
-p4a.branch = master
+p4a.branch = develop
 orientation = portrait
 
 [buildozer]
