@@ -19,4 +19,4 @@ orientation = portrait
 
 [buildozer]
 log_level = 2
-build.jobs = 4
+build.jobs = 2
