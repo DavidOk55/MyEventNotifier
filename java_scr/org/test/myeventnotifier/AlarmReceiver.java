@@ -38,6 +38,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true);
 
+        // Используем System.currentTimeMillis() чтобы ID уведомлений не перезаписывали друг друга
         notificationManager.notify((int) System.currentTimeMillis(), builder.build());
     }
 }
