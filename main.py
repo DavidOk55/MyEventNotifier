@@ -11,6 +11,7 @@ from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.widget import Widget
 from plyer import notification
 
 IS_ANDROID = sys.platform == 'android'
@@ -56,17 +57,15 @@ def save_events(events):
 
 class MyEventApp(App):
     def on_start(self):
+        # Запрашиваем разрешения через 2 секунды после полной загрузки UI
         if IS_ANDROID:
-            Clock.schedule_once(self.request_permissions, 1.5)
+            Clock.schedule_once(self.request_permissions, 2.0)
 
     def request_permissions(self, dt):
         try:
-            from android.permissions import request_permissions, Permission
-            try:
-                perm = Permission.POST_NOTIFICATIONS
-            except AttributeError:
-                perm = "android.permission.POST_NOTIFICATIONS"
-            request_permissions([perm])
+            from android.permissions import request_permissions
+            # Запрашиваем разрешение на уведомления
+            request_permissions(["android.permission.POST_NOTIFICATIONS"])
         except Exception as e:
             print(f"Ошибка запроса разрешений: {e}")
 
@@ -76,37 +75,25 @@ class MyEventApp(App):
 
         root = BoxLayout(orientation='vertical', padding=dp(15), spacing=dp(10))
 
-        self.title_input = TextInput(
-            hint_text="Название события", multiline=False,
-            size_hint=(1, None), height=dp(45), font_size=dp(16)
-        )
+        self.title_input = TextInput(hint_text="Название события", multiline=False, size_hint=(1, None), height=dp(45), font_size=dp(16))
         root.add_widget(self.title_input)
 
-        self.date_input = TextInput(
-            hint_text="Дата и время (ГГГГ-ММ-ДД ЧЧ:ММ)", multiline=False,
-            size_hint=(1, None), height=dp(45), font_size=dp(16)
-        )
+        self.date_input = TextInput(hint_text="Дата и время (ГГГГ-ММ-ДД ЧЧ:ММ)", multiline=False, size_hint=(1, None), height=dp(45), font_size=dp(16))
         root.add_widget(self.date_input)
 
-        self.place_input = TextInput(
-            hint_text="Место", multiline=False,
-            size_hint=(1, None), height=dp(45), font_size=dp(16)
-        )
+        self.place_input = TextInput(hint_text="Место", multiline=False, size_hint=(1, None), height=dp(45), font_size=dp(16))
         root.add_widget(self.place_input)
 
         self.reminders_box = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(5))
         self.reminders_box.bind(minimum_height=self.reminders_box.setter('height'))
-        self.add_reminder_field()
+        self.add_reminder_field(can_delete=False)
         root.add_widget(self.reminders_box)
 
         plus_btn = Button(text="+ Добавить напоминание", size_hint=(1, None), height=dp(40))
         plus_btn.bind(on_press=lambda x: self.add_reminder_field())
         root.add_widget(plus_btn)
 
-        self.add_btn = Button(
-            text="Добавить событие",
-            size_hint=(1, None), height=dp(50), font_size=dp(16)
-        )
+        self.add_btn = Button(text="Добавить событие", size_hint=(1, None), height=dp(50), font_size=dp(16))
         self.add_btn.bind(on_press=self.add_or_update_event)
         root.add_widget(self.add_btn)
 
@@ -116,10 +103,7 @@ class MyEventApp(App):
         scroll.add_widget(self.events_layout)
         root.add_widget(scroll)
 
-        check_btn = Button(
-            text="Проверить ближайшее событие",
-            size_hint=(1, None), height=dp(50), font_size=dp(16)
-        )
+        check_btn = Button(text="Проверить ближайшее событие", size_hint=(1, None), height=dp(50), font_size=dp(16))
         check_btn.bind(on_press=self.check_events)
         root.add_widget(check_btn)
 
@@ -130,25 +114,42 @@ class MyEventApp(App):
         Clock.schedule_interval(self.clean_past_events, 60)
         return root
 
-    def add_reminder_field(self, text=""):
+    def add_reminder_field(self, text="", can_delete=True):
         row = BoxLayout(orientation='horizontal', size_hint_y=None, height=dp(45), spacing=dp(5))
         txt = TextInput(text=text, hint_text="Минут до события", multiline=False, font_size=dp(16))
         row.add_widget(txt)
-        del_btn = Button(text="X", size_hint=(0.2, 1), font_size=dp(16))
-        del_btn.bind(on_press=lambda x: self.reminders_box.remove_widget(row))
-        row.add_widget(del_btn)
+        
+        if can_delete:
+            del_btn = Button(text="X", size_hint=(0.2, 1), font_size=dp(16))
+            del_btn.bind(on_press=lambda x: self.reminders_box.remove_widget(row))
+            row.add_widget(del_btn)
+        else:
+            # Пустышка для сохранения отступов, если кнопки нет
+            row.add_widget(Widget(size_hint=(0.2, 1)))
+            
         self.reminders_box.add_widget(row)
 
     def get_reminders(self):
         res = []
         for child in self.reminders_box.children:
-            txt_input = child.children[1]
-            val = txt_input.text.strip()
-            if val:
-                try:
-                    res.append(int(val))
-                except ValueError:
-                    pass
+            txt_input = child.children[1]  # TextInput всегда второй (если есть виджет справа) или первый
+            if isinstance(txt_input, TextInput):
+                val = txt_input.text.strip()
+                if val:
+                    try:
+                        res.append(int(val))
+                    except ValueError:
+                        pass
+            else:
+                # Если структура другая (без кнопки удаления)
+                txt_input = child.children[0]
+                if isinstance(txt_input, TextInput):
+                    val = txt_input.text.strip()
+                    if val:
+                        try:
+                            res.append(int(val))
+                        except ValueError:
+                            pass
         return res if res else [30]
 
     def clean_past_events(self, dt):
@@ -176,12 +177,7 @@ class MyEventApp(App):
 
         remind_list = self.get_reminders()
 
-        event = {
-            "title": title,
-            "time": event_time,
-            "place": place,
-            "remind_minutes": remind_list
-        }
+        event = {"title": title, "time": event_time, "place": place, "remind_minutes": remind_list}
 
         if self.editing_index is not None:
             self.events[self.editing_index] = event
@@ -198,7 +194,7 @@ class MyEventApp(App):
         self.date_input.text = ""
         self.place_input.text = ""
         self.reminders_box.clear_widgets()
-        self.add_reminder_field()
+        self.add_reminder_field(can_delete=False)
 
     def edit_event(self, index):
         event = self.events[index]
@@ -207,8 +203,8 @@ class MyEventApp(App):
         self.place_input.text = event["place"]
         
         self.reminders_box.clear_widgets()
-        for rm in event["remind_minutes"]:
-            self.add_reminder_field(str(rm))
+        for i, rm in enumerate(event["remind_minutes"]):
+            self.add_reminder_field(str(rm), can_delete=(i > 0))
             
         self.editing_index = index
         self.add_btn.text = "Сохранить изменения"
@@ -241,48 +237,38 @@ class MyEventApp(App):
 
             context = mActivity.getApplicationContext()
             alarm_manager = context.getSystemService(Context.ALARM_SERVICE)
-
             trigger_ms = int(reminder_time.timestamp() * 1000)
 
-            # ИСПРАВЛЕНИЕ 1: Правильное создание Intent через setClassName
             intent = Intent()
             intent.setClassName(context.getPackageName(), "org.test.myeventnotifier.AlarmReceiver")
             intent.putExtra("title", "Ближайшее событие")
             intent.putExtra("message", f"{event['title']} в {event['time'].strftime('%H:%M')}, {event['place']}")
 
             request_code = (int(trigger_ms) + minutes) % 100000
-            pending = PendingIntent.getBroadcast(
-                context, request_code, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            )
+            pending = PendingIntent.getBroadcast(context, request_code, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
 
-            # ИСПРАВЛЕНИЕ 2: Проверка разрешения на точные будильники (Android 12+)
+            # Проверка разрешения для точных будильников
             if BuildVersion.SDK_INT >= 31:
                 if alarm_manager.canScheduleExactAlarms():
                     alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
                 else:
-                    # Если разрешения нет, используем неточный будильник (он сработает с задержкой)
+                    self.show_message("Нет разрешения на точные будильники! Разрешите 'Будильники и напоминания' в настройках приложения.")
                     alarm_manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
             else:
                 alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
                 
         except Exception as e:
-            error_text = traceback.format_exc()
-            self.show_message(f"Ошибка будильника: {e}\nПроверьте разрешения в настройках телефона.")
+            self.show_message(f"Ошибка AlarmManager: {e}")
 
     def refresh_list(self):
         self.events_layout.clear_widgets()
         if not self.events:
-            self.events_layout.add_widget(
-                Label(text="Событий пока нет", size_hint_y=None, height=dp(40), font_size=dp(16))
-            )
+            self.events_layout.add_widget(Label(text="Событий пока нет", size_hint_y=None, height=dp(40), font_size=dp(16)))
             return
 
         sorted_events = sorted(enumerate(self.events), key=lambda x: x[1]["time"])
         for original_index, e in sorted_events:
-            row = BoxLayout(
-                orientation='horizontal', size_hint_y=None, height=dp(55), spacing=dp(5)
-            )
+            row = BoxLayout(orientation='horizontal', size_hint_y=None, height=dp(55), spacing=dp(5))
             text = f"{e['title']} — {e['time'].strftime('%d.%m %H:%M')}, {e['place']}"
             row.add_widget(Label(text=text, size_hint_x=0.5, font_size=dp(14)))
 
@@ -305,30 +291,20 @@ class MyEventApp(App):
 
         nearest = min(future_events, key=lambda e: e["time"])
         message = f"{nearest['title']} в {nearest['time'].strftime('%H:%M')}, {nearest['place']}"
+        
         if IS_ANDROID:
-            self._send_android_notification(message)
+            try:
+                notification.notify(title="Ближайшее событие", message=message, app_name="Event Notifier", timeout=10)
+                self.show_message("Уведомление отправлено")
+            except Exception as e:
+                self.show_message(f"Ошибка: {e}")
         else:
-            self._send_desktop_notification(message)
+            self.show_message("Кнопка работает только на Android")
 
     def show_message(self, text):
         self.events_layout.clear_widgets()
         msg = TextInput(text=text, readonly=True, size_hint_y=None, height=dp(100), font_size=dp(12))
         self.events_layout.add_widget(msg)
-
-    def _send_android_notification(self, message):
-        try:
-            notification.notify(title="Ближайшее событие", message=message, app_name="Event Notifier", timeout=10)
-            self.show_message("Уведомление отправлено")
-        except Exception as e:
-            self.show_message(f"Ошибка: {e}")
-
-    def _send_desktop_notification(self, message):
-        try:
-            icon = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.ico")
-            notification.notify(title="Ближайшее событие", message=message, app_name="Event Notifier", app_icon=icon, timeout=10)
-        except Exception as e:
-            self.show_message(f"Ошибка уведомления: {e}")
-
 
 if __name__ == '__main__':
     MyEventApp().run()
