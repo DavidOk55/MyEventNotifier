@@ -4,7 +4,7 @@ package.name = myeventnotifier
 package.domain = org.test
 source.dir = .
 version = 0.1
-requirements = python3==3.12.9,hostpython3==3.12.9,kivy==2.3.1,plyer@git+https://github.com/kivy/plyer.git@master,pyjnius==1.6.1,android,liblzma
+requirements = python3==3.11.9,hostpython3==3.11.9,kivy==2.3.1,plyer@git+https://github.com/kivy/plyer.git@master,pyjnius==1.6.1,android,liblzma
 icon.filename = icon.png
 android.permissions = POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM
 android.api = 33
