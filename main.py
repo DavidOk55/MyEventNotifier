@@ -4,6 +4,7 @@ import json
 import traceback
 from datetime import datetime, timedelta
 from kivy.app import App
+from kivy.clock import Clock
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -23,13 +24,18 @@ def load_events():
         with open(EVENTS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
         result = []
+        now = datetime.now()
         for e in data:
+            event_time = datetime.fromisoformat(e["time"])
+            # Удаляем прошедшие события
+            if event_time <= now:
+                continue
             rm = e.get("remind_minutes", 30)
             if isinstance(rm, int):
                 rm = [rm]
             result.append({
                 "title": e["title"],
-                "time": datetime.fromisoformat(e["time"]),
+                "time": event_time,
                 "place": e["place"],
                 "remind_minutes": rm
             })
@@ -51,20 +57,20 @@ def save_events(events):
 
 class MyEventApp(App):
     def on_start(self):
-        """Вызывается после полной загрузки приложения. Безопасное место для запроса разрешений."""
+        # Запрашиваем разрешение с задержкой, когда UI полностью загружен
         if IS_ANDROID:
+            Clock.schedule_once(self.request_permissions, 1.5)
+
+    def request_permissions(self, dt):
+        try:
+            from android.permissions import request_permissions, Permission
+            request_permissions([Permission.POST_NOTIFICATIONS])
+        except Exception as e:
             try:
                 from android.permissions import request_permissions
-                try:
-                    from android.permissions import Permission
-                    perm = Permission.POST_NOTIFICATIONS
-                except (ImportError, AttributeError):
-                    # На случай, если в используемой версии p4a нет константы POST_NOTIFICATIONS
-                    perm = "android.permission.POST_NOTIFICATIONS"
-                
-                request_permissions([perm])
-            except Exception as e:
-                print(f"Ошибка при запросе разрешений: {e}")
+                request_permissions(["android.permission.POST_NOTIFICATIONS"])
+            except Exception as ex:
+                print(f"Ошибка при запросе разрешений: {ex}")
 
     def build(self):
         self.events = load_events()
@@ -90,16 +96,18 @@ class MyEventApp(App):
         )
         root.add_widget(self.place_input)
 
-        remind_row = BoxLayout(orientation='horizontal', size_hint=(1, None), height=dp(45), spacing=dp(5))
-        self.remind_input = TextInput(
-            hint_text="Минуты через запятую (60, 30, 10)", multiline=False,
-            size_hint=(0.8, 1), font_size=dp(16)
-        )
-        remind_row.add_widget(self.remind_input)
-        plus_btn = Button(text="+", size_hint=(0.2, 1), font_size=dp(20))
-        plus_btn.bind(on_press=self.add_remind_value)
-        remind_row.add_widget(plus_btn)
-        root.add_widget(remind_row)
+        # Контейнер для полей напоминаний
+        self.reminders_box = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(5))
+        self.reminders_box.bind(minimum_height=self.reminders_box.setter('height'))
+        
+        # Изначально добавляем одно поле
+        self.add_reminder_field()
+
+        root.add_widget(self.reminders_box)
+
+        plus_btn = Button(text="+ Добавить напоминание", size_hint=(1, None), height=dp(40))
+        plus_btn.bind(on_press=lambda x: self.add_reminder_field())
+        root.add_widget(plus_btn)
 
         self.add_btn = Button(
             text="Добавить событие",
@@ -124,14 +132,40 @@ class MyEventApp(App):
         self.refresh_list()
         for event in self.events:
             self.schedule_reminder(event, event["remind_minutes"])
+        
+        # Таймер для удаления прошедших событий каждую минуту
+        Clock.schedule_interval(self.clean_past_events, 60)
         return root
 
-    def add_remind_value(self, instance):
-        current = self.remind_input.text.strip()
-        if current and not current.endswith(","):
-            self.remind_input.text = current + ", "
-        elif not current:
-            self.remind_input.text = "30, "
+    def add_reminder_field(self, text=""):
+        row = BoxLayout(orientation='horizontal', size_hint_y=None, height=dp(45), spacing=dp(5))
+        txt = TextInput(text=text, hint_text="Минут до события", multiline=False, font_size=dp(16))
+        row.add_widget(txt)
+        del_btn = Button(text="X", size_hint=(0.2, 1), font_size=dp(16))
+        del_btn.bind(on_press=lambda x: self.reminders_box.remove_widget(row))
+        row.add_widget(del_btn)
+        self.reminders_box.add_widget(row)
+
+    def get_reminders(self):
+        res = []
+        for child in self.reminders_box.children:
+            # child — это row (BoxLayout), берем TextInput
+            txt_input = child.children[1] # в Kivy дети идут в обратном порядке
+            val = txt_input.text.strip()
+            if val:
+                try:
+                    res.append(int(val))
+                except ValueError:
+                    pass
+        return res if res else [30]
+
+    def clean_past_events(self, dt):
+        now = datetime.now()
+        new_events = [e for e in self.events if e["time"] > now]
+        if len(new_events) != len(self.events):
+            self.events = new_events
+            save_events(self.events)
+            self.refresh_list()
 
     def add_or_update_event(self, instance):
         title = self.title_input.text.strip()
@@ -148,17 +182,7 @@ class MyEventApp(App):
             self.show_message("Неверный формат даты. Пример: 2026-12-01 14:30")
             return
 
-        remind_str = self.remind_input.text.strip()
-        if not remind_str:
-            remind_list = [30]
-        else:
-            try:
-                remind_list = [int(x.strip()) for x in remind_str.split(",") if x.strip()]
-                if not remind_list:
-                    remind_list = [30]
-            except ValueError:
-                self.show_message("Введите числа через запятую, например: 60, 30, 10")
-                return
+        remind_list = self.get_reminders()
 
         event = {
             "title": title,
@@ -181,14 +205,19 @@ class MyEventApp(App):
         self.title_input.text = ""
         self.date_input.text = ""
         self.place_input.text = ""
-        self.remind_input.text = ""
+        self.reminders_box.clear_widgets()
+        self.add_reminder_field()
 
     def edit_event(self, index):
         event = self.events[index]
         self.title_input.text = event["title"]
         self.date_input.text = event["time"].strftime("%Y-%m-%d %H:%M")
         self.place_input.text = event["place"]
-        self.remind_input.text = ", ".join(str(m) for m in event["remind_minutes"])
+        
+        self.reminders_box.clear_widgets()
+        for rm in event["remind_minutes"]:
+            self.add_reminder_field(str(rm))
+            
         self.editing_index = index
         self.add_btn.text = "Сохранить изменения"
 
@@ -201,9 +230,7 @@ class MyEventApp(App):
         for minutes in remind_minutes_list:
             reminder_time = event["time"] - timedelta(minutes=minutes)
             now = datetime.now()
-            delay = (reminder_time - now).total_seconds()
-
-            if delay <= 0:
+            if reminder_time <= now:
                 continue
 
             if IS_ANDROID:
@@ -238,16 +265,8 @@ class MyEventApp(App):
             alarm_manager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP, trigger_ms, pending
             )
-            self.show_message(f"Будильник установлен через {minutes} мин.")
         except Exception as e:
-            error_text = traceback.format_exc()
-            error_file = "/storage/emulated/0/Download/error_log.txt"
-            try:
-                with open(error_file, "w", encoding="utf-8") as f:
-                    f.write(error_text)
-                self.show_message(f"Ошибка AlarmManager: {e}\nЛог в Download/error_log.txt")
-            except Exception:
-                self.show_message(f"Ошибка AlarmManager: {e}")
+            pass
 
     def refresh_list(self):
         self.events_layout.clear_widgets()
@@ -262,7 +281,6 @@ class MyEventApp(App):
             row = BoxLayout(
                 orientation='horizontal', size_hint_y=None, height=dp(55), spacing=dp(5)
             )
-
             text = f"{e['title']} — {e['time'].strftime('%d.%m %H:%M')}, {e['place']}"
             row.add_widget(Label(text=text, size_hint_x=0.5, font_size=dp(14)))
 
@@ -284,11 +302,7 @@ class MyEventApp(App):
             return
 
         nearest = min(future_events, key=lambda e: e["time"])
-        delta = nearest["time"] - now
-        minutes_left = int(delta.total_seconds() // 60)
-
-        time_str = nearest["time"].strftime("%H:%M")
-        message = f"{nearest['title']} в {time_str}, {nearest['place']} (через {minutes_left} мин.)"
+        message = f"{nearest['title']} в {nearest['time'].strftime('%H:%M')}, {nearest['place']}"
         if IS_ANDROID:
             self._send_android_notification(message)
         else:
@@ -296,23 +310,12 @@ class MyEventApp(App):
 
     def show_message(self, text):
         self.events_layout.clear_widgets()
-        msg = TextInput(
-            text=text,
-            readonly=True,
-            size_hint_y=None,
-            height=dp(100),
-            font_size=dp(12)
-        )
+        msg = TextInput(text=text, readonly=True, size_hint_y=None, height=dp(100), font_size=dp(12))
         self.events_layout.add_widget(msg)
 
     def _send_android_notification(self, message):
         try:
-            notification.notify(
-                title="Ближайшее событие",
-                message=message,
-                app_name="Event Notifier",
-                timeout=10
-            )
+            notification.notify(title="Ближайшее событие", message=message, app_name="Event Notifier", timeout=10)
             self.show_message("Уведомление отправлено")
         except Exception as e:
             self.show_message(f"Ошибка: {e}")
@@ -320,13 +323,7 @@ class MyEventApp(App):
     def _send_desktop_notification(self, message):
         try:
             icon = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.ico")
-            notification.notify(
-                title="Ближайшее событие",
-                message=message,
-                app_name="Event Notifier",
-                app_icon=icon,
-                timeout=10
-            )
+            notification.notify(title="Ближайшее событие", message=message, app_name="Event Notifier", app_icon=icon, timeout=10)
         except Exception as e:
             self.show_message(f"Ошибка уведомления: {e}")
 
