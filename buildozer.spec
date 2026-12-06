@@ -14,6 +14,7 @@ android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 android.add_src = java_src
 android.build_tools_version = 30.0.3
+android.extra_manifest_xml = <receiver android:name="org.test.myeventnotifier.AlarmReceiver" android:exported="false" />
 p4a.branch = develop
 orientation = portrait
 
