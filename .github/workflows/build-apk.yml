@@ -9,7 +9,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Очищаем предустановленные переменные Android, чтобы Buildozer не путался
       - name: Clean pre-installed Android env
         run: |
           echo "ANDROID_HOME=" >> $GITHUB_ENV
@@ -33,7 +32,6 @@ jobs:
         run: |
           sudo apt update
           sudo apt install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
-          # Обновляем pip и ставим стабильный setuptools (фикс ошибки capture_logging)
           python3 -m pip install --upgrade pip
           python3 -m pip install "setuptools<70" "wheel"
           python3 -m pip install buildozer "cython==0.29.36"
@@ -42,13 +40,9 @@ jobs:
         run: |
           SDK_PATH=$HOME/.buildozer/android/platform/android-sdk
           mkdir -p $SDK_PATH
-          
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdline-tools.zip
           unzip -q /tmp/cmdline-tools.zip -d $SDK_PATH
-          
-          # Переименовываем папку, чтобы sdkmanager оказался по пути, который ждет Buildozer
           mv $SDK_PATH/cmdline-tools $SDK_PATH/tools
-          
           yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH --licenses
           yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH "build-tools;30.0.3" "platforms;android-33"
 
