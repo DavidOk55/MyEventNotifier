@@ -14,7 +14,7 @@ android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 android.add_src = java_src
 android.build_tools_version = 30.0.3
-android.extra_manifest_xml = AndroidManifest.tmpl.xml
+android.extra_manifest_application_xml = AndroidManifest.tmpl.xml
 p4a.branch = develop
 orientation = portrait
 
