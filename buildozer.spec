@@ -4,7 +4,7 @@ package.name = myeventnotifier
 package.domain = org.test
 source.dir = .
 version = 0.1
-requirements = python3==3.11.9,hostpython3==3.11.9,kivy==2.3.1,cython==3.1.2,filetype,requests,plyer@git+https://github.com/kivy/plyer.git@master,pyjnius==1.7.0,android,liblzma
+requirements = python3==3.11.9,hostpython3==3.11.9,kivy==2.3.1,cython==3.1.2,filetype,requests,plyer@git+https://github.com/kivy/plyer.git@master,pyjnius==1.6.1,android,liblzma
 icon.filename = icon.png
 android.permissions = POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM
 android.api = 33
@@ -14,7 +14,7 @@ android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 android.add_src = java_src
 android.build_tools_version = 30.0.3
-android.extra_manifest_xml = <receiver android:name="org.test.myeventnotifier.AlarmReceiver" android:exported="false" />
+android.extra_manifest_xml = AndroidManifest.tmpl.xml
 p4a.branch = develop
 orientation = portrait
 
