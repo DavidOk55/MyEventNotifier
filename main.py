@@ -12,10 +12,6 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
 from plyer import notification
 
-# Импорт для запроса разрешений на Android
-if sys.platform == 'android':
-    from android.permissions import request_permissions, Permission
-
 IS_ANDROID = sys.platform == 'android'
 EVENTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.json")
 
@@ -54,11 +50,23 @@ def save_events(events):
 
 
 class MyEventApp(App):
-    def build(self):
-        # Запрашиваем разрешение на уведомления при запуске
+    def on_start(self):
+        """Вызывается после полной загрузки приложения. Безопасное место для запроса разрешений."""
         if IS_ANDROID:
-            request_permissions([Permission.POST_NOTIFICATIONS])
+            try:
+                from android.permissions import request_permissions
+                try:
+                    from android.permissions import Permission
+                    perm = Permission.POST_NOTIFICATIONS
+                except (ImportError, AttributeError):
+                    # На случай, если в используемой версии p4a нет константы POST_NOTIFICATIONS
+                    perm = "android.permission.POST_NOTIFICATIONS"
+                
+                request_permissions([perm])
+            except Exception as e:
+                print(f"Ошибка при запросе разрешений: {e}")
 
+    def build(self):
         self.events = load_events()
         self.editing_index = None
 
