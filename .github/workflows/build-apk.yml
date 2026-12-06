@@ -31,7 +31,8 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt update
-          sudo apt install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
+          # Добавлены gettext, autopoint, automake, libtool для autoreconf
+          sudo apt install -y git zip unzip openjdk-17-jdk python3-pip autoconf automake autopoint libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev gettext
           python3 -m pip install --upgrade pip
           python3 -m pip install "setuptools<70" "wheel"
           python3 -m pip install buildozer "cython==0.29.36"
