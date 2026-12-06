@@ -57,14 +57,12 @@ def save_events(events):
 
 class MyEventApp(App):
     def on_start(self):
-        # Запрашиваем разрешения через 2 секунды после полной загрузки UI
         if IS_ANDROID:
             Clock.schedule_once(self.request_permissions, 2.0)
 
     def request_permissions(self, dt):
         try:
             from android.permissions import request_permissions
-            # Запрашиваем разрешение на уведомления
             request_permissions(["android.permission.POST_NOTIFICATIONS"])
         except Exception as e:
             print(f"Ошибка запроса разрешений: {e}")
@@ -124,7 +122,6 @@ class MyEventApp(App):
             del_btn.bind(on_press=lambda x: self.reminders_box.remove_widget(row))
             row.add_widget(del_btn)
         else:
-            # Пустышка для сохранения отступов, если кнопки нет
             row.add_widget(Widget(size_hint=(0.2, 1)))
             
         self.reminders_box.add_widget(row)
@@ -132,7 +129,7 @@ class MyEventApp(App):
     def get_reminders(self):
         res = []
         for child in self.reminders_box.children:
-            txt_input = child.children[1]  # TextInput всегда второй (если есть виджет справа) или первый
+            txt_input = child.children[1] 
             if isinstance(txt_input, TextInput):
                 val = txt_input.text.strip()
                 if val:
@@ -141,7 +138,6 @@ class MyEventApp(App):
                     except ValueError:
                         pass
             else:
-                # Если структура другая (без кнопки удаления)
                 txt_input = child.children[0]
                 if isinstance(txt_input, TextInput):
                     val = txt_input.text.strip()
@@ -176,7 +172,6 @@ class MyEventApp(App):
             return
 
         remind_list = self.get_reminders()
-
         event = {"title": title, "time": event_time, "place": place, "remind_minutes": remind_list}
 
         if self.editing_index is not None:
@@ -247,12 +242,11 @@ class MyEventApp(App):
             request_code = (int(trigger_ms) + minutes) % 100000
             pending = PendingIntent.getBroadcast(context, request_code, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
 
-            # Проверка разрешения для точных будильников
             if BuildVersion.SDK_INT >= 31:
                 if alarm_manager.canScheduleExactAlarms():
                     alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
                 else:
-                    self.show_message("Нет разрешения на точные будильники! Разрешите 'Будильники и напоминания' в настройках приложения.")
+                    self.show_message("Нет разрешения на точные будильники!")
                     alarm_manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
             else:
                 alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
