@@ -14,7 +14,10 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 from plyer import notification
 
-IS_ANDROID = sys.platform == 'android'
+# ✅ Надёжное определение Android через Kivy
+from kivy.utils import platform
+IS_ANDROID = (platform == 'android')
+
 EVENTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.json")
 
 
@@ -57,13 +60,15 @@ def save_events(events):
 
 class MyEventApp(App):
     def on_start(self):
+        # Запрашиваем разрешения только на реальном Android
         if IS_ANDROID:
             Clock.schedule_once(self.request_permissions, 2.0)
 
     def request_permissions(self, dt):
         try:
-            from android.permissions import request_permissions
-            request_permissions(["android.permission.POST_NOTIFICATIONS"])
+            from android.permissions import request_permissions, Permission
+            # POST_NOTIFICATIONS для Android 13+
+            request_permissions([Permission.POST_NOTIFICATIONS])
         except Exception as e:
             print(f"Ошибка запроса разрешений: {e}")
 
@@ -246,7 +251,7 @@ class MyEventApp(App):
                 if alarm_manager.canScheduleExactAlarms():
                     alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
                 else:
-                    self.show_message("Нет разрешения на точные будильники!")
+                    # Запасной вариант, если разрешение на точные будильники не выдано
                     alarm_manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
             else:
                 alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
@@ -293,7 +298,7 @@ class MyEventApp(App):
             except Exception as e:
                 self.show_message(f"Ошибка: {e}")
         else:
-            self.show_message("Кнопка работает только на Android")
+            self.show_message("Эта кнопка работает только на Android")
 
     def show_message(self, text):
         self.events_layout.clear_widgets()
