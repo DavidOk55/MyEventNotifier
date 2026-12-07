@@ -14,7 +14,7 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 from plyer import notification
 
-# ✅ Надёжное определение Android
+# ✅ Надёжное определение Android через Kivy
 from kivy.utils import platform
 IS_ANDROID = (platform == 'android')
 
@@ -63,6 +63,13 @@ class MyEventApp(App):
         # Запрашиваем разрешения на уведомления при запуске
         if IS_ANDROID:
             Clock.schedule_once(self.request_permissions, 2.0)
+
+    def on_pause(self):
+        # ВАЖНО: Не даем Kivy выгрузить приложение при сворачивании
+        return True
+
+    def on_resume(self):
+        pass
 
     def request_permissions(self, dt):
         try:
@@ -114,7 +121,6 @@ class MyEventApp(App):
         for event in self.events:
             self.schedule_reminder(event, event["remind_minutes"])
         
-        # Таймер для удаления прошедших событий каждую минуту
         Clock.schedule_interval(self.clean_past_events, 60)
         return root
 
@@ -236,8 +242,6 @@ class MyEventApp(App):
             PendingIntent = autoclass('android.app.PendingIntent')
             AlarmManager = autoclass('android.app.AlarmManager')
             BuildVersion = autoclass('android.os.Build$VERSION')
-            AlarmClockInfo = autoclass('android.app.AlarmManager$AlarmClockInfo')
-            Uri = autoclass('android.net.Uri')
 
             context = mActivity.getApplicationContext()
             alarm_manager = context.getSystemService(Context.ALARM_SERVICE)
@@ -254,23 +258,13 @@ class MyEventApp(App):
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             )
 
-            # Проверка разрешения (Android 12+)
+            # Используем точный будильник (требует разрешения на Android 12+)
             if BuildVersion.SDK_INT >= 31:
                 if not alarm_manager.canScheduleExactAlarms():
-                    # Пытаемся открыть системное окно для выдачи разрешения
-                    try:
-                        request_intent = Intent("android.settings.REQUEST_SCHEDULE_EXACT_ALARM")
-                        request_intent.setData(Uri.parse("package:" + context.getPackageName()))
-                        request_intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(request_intent)
-                        self.show_message("Разрешите 'Будильники и напоминания' в настройках")
-                    except Exception as e:
-                        self.show_message(f"Не удалось открыть настройки: {e}")
+                    self.show_message("ВНИМАНИЕ: Разрешите 'Будильники и напоминания' в настройках телефона!")
                     return # Прерываем, чтобы пользователь выдал разрешение и попробовал снова
-
-                # Используем setAlarmClock - он может быть надежнее на Tecno
-                alarm_clock_info = AlarmClockInfo(trigger_ms, pending)
-                alarm_manager.setAlarmClock(alarm_clock_info, pending)
+                
+                alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
             else:
                 alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
 
