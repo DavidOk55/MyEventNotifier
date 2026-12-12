@@ -134,7 +134,6 @@ class MyEventApp(App):
             del_btn.bind(on_press=lambda x: self.reminders_box.remove_widget(row))
             row.add_widget(del_btn)
         else:
-            # Заглушка для выравнивания первого поля
             row.add_widget(Widget(size_hint=(0.2, 1)))
             
         self.reminders_box.add_widget(row)
@@ -241,12 +240,13 @@ class MyEventApp(App):
             Intent = autoclass('android.content.Intent')
             PendingIntent = autoclass('android.app.PendingIntent')
             AlarmManager = autoclass('android.app.AlarmManager')
-            BuildVersion = autoclass('android.os.Build$VERSION')
+            AlarmClockInfo = autoclass('android.app.AlarmManager$AlarmClockInfo')
 
             context = mActivity.getApplicationContext()
             alarm_manager = context.getSystemService(Context.ALARM_SERVICE)
             trigger_ms = int(reminder_time.timestamp() * 1000)
 
+            # 1. Создаем Intent для нашего AlarmReceiver
             intent = Intent()
             intent.setClassName(context.getPackageName(), "org.test.myeventnotifier.AlarmReceiver")
             intent.putExtra("title", "Ближайшее событие")
@@ -258,18 +258,22 @@ class MyEventApp(App):
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             )
 
-            # Используем точный будильник (требует разрешения на Android 12+)
-            if BuildVersion.SDK_INT >= 31:
-                if not alarm_manager.canScheduleExactAlarms():
-                    self.show_message("ВНИМАНИЕ: Разрешите 'Будильники и напоминания' в настройках телефона!")
-                    return # Прерываем, чтобы пользователь выдал разрешение и попробовал снова
-                
-                alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
-            else:
-                alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger_ms, pending)
+            # 2. Используем setAlarmClock — самый надежный метод для фона
+            show_intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName())
+            show_pending = PendingIntent.getActivity(
+                context, 0, show_intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            )
 
+            alarm_clock_info = AlarmClockInfo(trigger_ms, show_pending)
+            alarm_manager.setAlarmClock(alarm_clock_info, pending)
+            
+            # Выводим сообщение, чтобы точно знать, что код дошел до сюда
+            self.show_message(f"Будильник-часы установлен через {minutes} мин.")
+            
         except Exception as e:
-            self.show_message(f"Ошибка AlarmManager: {e}")
+            error_text = traceback.format_exc()
+            self.show_message(f"Ошибка будильника: {e}")
 
     def refresh_list(self):
         self.events_layout.clear_widgets()
